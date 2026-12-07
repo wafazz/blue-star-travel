@@ -260,6 +260,9 @@ Route::middleware(['auth', 'role:super_admin,hq,admin'])->group(function () {
         Route::post('agents/push-test', [ManageAgent::class, 'pushTest'])->name('agents.push-test');
         Route::get('agents/{agent}', [ManageAgent::class, 'show'])->name('agents.show');
         Route::put('agents/{agent}', [ManageAgent::class, 'update'])->name('agents.update');
+        // Setting another person's password is a credential action — super_admin & hq only, not delegatable.
+        Route::put('agents/{agent}/password', [ManageAgent::class, 'resetPassword'])
+            ->middleware('role:super_admin,hq')->name('agents.password');
 
         // Booking engine
         Route::get('bookings', [ManageBooking::class, 'index'])->name('bookings.index');
