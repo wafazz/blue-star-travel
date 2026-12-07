@@ -11,6 +11,8 @@ use App\Services\AgentTreeService;
 use App\Services\TierService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class AgentController extends Controller
 {
@@ -162,6 +164,30 @@ class AgentController extends Controller
         $agent->update($data);
 
         return back()->with('ok', "Agent {$agent->agent_code} updated.");
+    }
+
+    /** HQ sets a new password for an agent who is locked out, and signs them out everywhere. */
+    public function resetPassword(Request $request, User $agent)
+    {
+        abort_unless($agent->role === 'agent', 404);
+
+        $data = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ]);
+
+        DB::transaction(function () use ($agent, $data) {
+            // `password` is cast as hashed on the model. A new remember token kills "remember me" cookies.
+            $agent->forceFill([
+                'password'       => $data['password'],
+                'remember_token' => Str::random(60),
+            ])->save();
+
+            DB::table(config('session.table', 'sessions'))->where('user_id', $agent->id)->delete();
+        });
+
+        Log::info('agent.password_reset', ['agent_id' => $agent->id, 'by_user_id' => $request->user()->id]);
+
+        return back()->with('ok', "Password reset for agent {$agent->agent_code}. They have been signed out everywhere.");
     }
 
     /** HQ test button: push a "working" message to one agent (agent_id) or to every agent with a device. */

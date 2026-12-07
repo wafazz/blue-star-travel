@@ -122,6 +122,21 @@
         </form>
       </div>
 
+      @if (in_array(auth()->user()->role, ['super_admin', 'hq'], true))
+        <div class="card p-4 mb-3">
+          <h6 class="fw-bold mb-1">Reset Password</h6>
+          <div class="text-secondary small mb-3">Sets a new password and signs the agent out of every device. Share it with them privately.</div>
+          <form method="POST" action="{{ route('manage.agents.password', $agent) }}">
+            @csrf @method('PUT')
+            <label class="form-label small fw-semibold">New password</label>
+            <input type="password" name="password" class="form-control form-control-sm mb-3" minlength="8" autocomplete="new-password" required>
+            <label class="form-label small fw-semibold">Confirm new password</label>
+            <input type="password" name="password_confirmation" class="form-control form-control-sm mb-3" minlength="8" autocomplete="new-password" required>
+            <button class="btn btn-outline-danger w-100">Reset password</button>
+          </form>
+        </div>
+      @endif
+
       <div class="card p-4 mb-3">
         <h6 class="fw-bold mb-3">Upline Chain</h6>
         @forelse ($upline as $u)
