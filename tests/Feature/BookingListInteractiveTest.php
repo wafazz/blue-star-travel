@@ -145,4 +145,28 @@ class BookingListInteractiveTest extends TestCase
             ->assertStatus(422)
             ->assertJsonValidationErrors('internal_notes');
     }
+
+    public function test_the_list_shows_each_room_type_with_its_quantity(): void
+    {
+        $booking = $this->booking('BK-SRT-1');
+        $booking->rooms()->create(['room_name' => 'Quad Seaview', 'rooms' => 2, 'adults' => 8]);
+        $booking->rooms()->create(['room_name' => 'Double Garden', 'rooms' => 1, 'adults' => 2]);
+
+        $this->actingAs($this->admin)->get(route('manage.bookings.index'))
+            ->assertOk()
+            ->assertSee('data-label="Room type"', false)
+            ->assertSee('Quad Seaview × 2')
+            ->assertSee('Double Garden × 1');
+    }
+
+    public function test_a_booking_without_room_lines_falls_back_to_its_pricing_tier(): void
+    {
+        $booking = $this->booking('BK-SRT-1');
+        $pricing = $booking->package->pricings()->create(['tier_name' => 'Legacy Triple', 'adult_price' => 100]);
+        $booking->update(['package_pricing_id' => $pricing->id]);
+
+        $this->actingAs($this->admin)->get(route('manage.bookings.index'))
+            ->assertOk()
+            ->assertSee('Legacy Triple');
+    }
 }

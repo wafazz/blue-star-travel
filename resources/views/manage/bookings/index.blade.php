@@ -158,6 +158,7 @@
               /
               <a href="{{ $sortLink('checkout') }}" class="bk-sort">Check-out{{ $sortMark('checkout') }}</a>
             </th>
+            <th>Room type</th>
             <th>Pack</th>
             <th class="text-end"><a href="{{ $sortLink('total') }}" class="bk-sort">Total{{ $sortMark('total') }}</a></th>
             <th class="text-end">Balance</th>
@@ -185,6 +186,16 @@
                 {{ $booking->arrivalDate()?->format('d M Y') ?? '—' }}
                 <span class="text-secondary">→</span>
                 {{ $booking->returnDate()?->format('d M Y') ?? '—' }}
+              </td>
+              <td class="small text-nowrap" data-label="Room type">
+                <div>
+                  @forelse ($booking->rooms as $room)
+                    <div>{{ $room->room_name }} × {{ $room->rooms }}</div>
+                  @empty
+                    {{-- Older bookings have no room lines, only a pricing tier. --}}
+                    {{ $booking->pricing?->tier_name ?? '—' }}
+                  @endforelse
+                </div>
               </td>
               <td class="small text-nowrap" data-label="Pack">
                 @php
@@ -226,7 +237,7 @@
               <td class="text-end bk-actions"><a href="{{ route('manage.bookings.show', $booking) }}" class="btn btn-sm btn-outline-primary">Open</a></td>
             </tr>
           @empty
-            <tr><td colspan="13" class="text-center text-secondary py-5 bk-empty">No bookings found.</td></tr>
+            <tr><td colspan="14" class="text-center text-secondary py-5 bk-empty">No bookings found.</td></tr>
           @endforelse
         </tbody>
       </table>
