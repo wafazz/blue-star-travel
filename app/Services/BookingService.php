@@ -313,6 +313,11 @@ class BookingService
 
             $this->log($booking, $actor, $status === 'draft' ? 'Booking drafted' : 'Booking submitted', null);
 
+            if ($status !== 'draft' && $actor?->hasRole('agent')) {
+                $this->notifyBookingStaff($booking, "New booking {$booking->booking_no} from {$actor->name}",
+                    $package->title . ' · ' . $booking->total_pax . ' pax · RM ' . number_format($total, 2));
+            }
+
             return $booking;
         });
     }
@@ -325,6 +330,14 @@ class BookingService
             'sent_to_provider_at' => now(),
         ]);
         $this->log($booking, $actor, 'Verified & sent to provider', $booking->provider?->name);
+
+        // Agent only — the customer hears once the provider has confirmed.
+        if ($booking->agent) {
+            $this->notifications->notify($booking->agent, 'booking',
+                "Booking {$booking->booking_no} approved by HQ",
+                'Sent to the provider — you will be notified once it is confirmed.',
+                route('agent.bookings.show', $booking));
+        }
     }
 
     public function providerRespond(Booking $booking, ?User $actor, string $decision, ?string $note = null): void
@@ -514,6 +527,8 @@ class BookingService
 
             $this->log($locked, $actor, "Agent resubmitted (v{$version->version})",
                 count($changes) . ' item(s) updated')->update(['booking_version_id' => $version->id]);
+            $this->notifyBookingStaff($locked, "Booking {$locked->booking_no} resubmitted",
+                count($changes) . ' item(s) updated by ' . ($actor?->name ?? 'the agent') . ' — please verify.');
 
             if ($burn['packs'] > 0) {
                 $this->log($locked, $actor,
@@ -837,6 +852,15 @@ class BookingService
         ]);
         $this->log($booking, $actor, 'Booking rejected', $reason);
         $this->notifyParties($booking, 'booking', "Booking {$booking->booking_no} rejected", $reason);
+    }
+
+    /** HQ plus the admin staff who are allowed to open bookings. */
+    private function notifyBookingStaff(Booking $booking, string $title, string $body): void
+    {
+        $staff = User::whereIn('role', ['super_admin', 'hq', 'admin'])->where('status', 'active')->get()
+            ->filter->hasAccess('bookings');
+
+        $this->notifications->notifyMany($staff, 'booking', $title, $body, route('manage.bookings.show', $booking));
     }
 
     /** Notify the selling agent (and customer's user account, if any) about a booking event. */

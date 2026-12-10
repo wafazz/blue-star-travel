@@ -1,0 +1,17 @@
+{
+  "id": "/blue-star-hq",
+  "name": "Blue Star HQ",
+  "short_name": "BS HQ",
+  "description": "Blue Star Travel & Tours back office.",
+  "start_url": "/admin/login",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b3fd1",
+  "theme_color": "#1466ff",
+  "lang": "en",
+  "icons": [
+    { "src": "/images/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/images/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

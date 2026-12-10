@@ -113,7 +113,7 @@
             <h6 class="fw-bold mb-0">Travel Dates &amp; Seats</h6>
             <button type="button" class="btn btn-sm btn-outline-primary" onclick="addDate()">＋ Add Date</button>
           </div>
-          <div class="small text-secondary mb-2">Leave <strong>Seats Total</strong> at 0 for an uncapped departure.</div>
+          <div class="small text-secondary mb-2">Leave <strong>Seats Total</strong> at 0 for an uncapped departure. Removing a departure that has bookings closes it instead, so those bookings keep their date.</div>
           <div class="table-responsive">
             <table class="table table-sm align-middle mb-0">
               <thead class="text-secondary small"><tr><th>Depart</th><th>Return</th><th>Seats Total</th><th>Booked</th><th>Status</th><th></th></tr></thead>
@@ -234,7 +234,7 @@
     // Open-dated packages publish no departures, so hide the whole card for that mode.
     const DATE_HINTS = {
       fixed: 'Bookings must pick one of the departures below. Seats are enforced.',
-      open:  'No departures — the traveller names their own travel date. Any departures below are discarded on save.',
+      open:  'No departures — the traveller names their own travel date. Departures are removed on save; any with bookings are closed instead.',
       both:  'The traveller may pick a departure below or name their own date.',
     };
     function toggleDates(){

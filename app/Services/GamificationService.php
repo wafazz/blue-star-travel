@@ -19,6 +19,7 @@ class GamificationService
     public function __construct(
         private LeaderboardService $leaderboard,
         private AgentTreeService $tree,
+        private AgentAnnouncementService $announcements,
     ) {}
 
     // ---- Points ledger ---------------------------------------------------
@@ -177,6 +178,7 @@ class GamificationService
                     'created_at'     => now(),
                     'updated_at'     => now(),
                 ]);
+                $this->announcements->achievementUnlocked($user, $ach);
                 $unlocked[] = $ach;
             }
         }

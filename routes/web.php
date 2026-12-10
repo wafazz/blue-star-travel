@@ -382,6 +382,7 @@ Route::middleware(['auth', 'role:super_admin,hq,admin'])->group(function () {
 
     // Notifications (staff bell)
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('staff/push/subscribe', [PushController::class, 'subscribe'])->name('staff.push.subscribe');
 
     // Booking document download (staff)
     Route::get('documents/{document}/download', [BookingDocumentController::class, 'download'])->name('documents.download');

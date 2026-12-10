@@ -19,6 +19,7 @@ class BroadcastController extends Controller
     {
         $data = $request->validate([
             'audience' => ['required', 'in:agent,customer,provider'],
+            'category' => ['nullable', 'in:broadcast,promotion,availability,achievement'],
             'title'    => ['required', 'string', 'max:120'],
             'body'     => ['nullable', 'string', 'max:1000'],
             'channels' => ['nullable', 'array'],
@@ -30,7 +31,7 @@ class BroadcastController extends Controller
             $channels[] = 'inapp';
         }
 
-        $count = $this->notifications->broadcastToRole($data['audience'], $data['title'], $data['body'] ?? null, null, $channels);
+        $count = $this->notifications->broadcastToRole($data['audience'], $data['title'], $data['body'] ?? null, null, $channels, $data['category'] ?? 'broadcast');
 
         return back()->with('ok', "Broadcast sent to {$count} {$data['audience']}(s).");
     }

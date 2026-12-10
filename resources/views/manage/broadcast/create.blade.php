@@ -16,6 +16,13 @@
             <option value="customer">All Customers</option>
             <option value="provider">All Providers</option>
           </select>
+          <label class="form-label small fw-semibold" for="category">Type</label>
+          <select name="category" id="category" class="form-select mb-3">
+            <option value="broadcast" @selected(old('category') === 'broadcast')>📢 General announcement</option>
+            <option value="promotion" @selected(old('category') === 'promotion')>🎉 Promotion (free lunch, T-shirt, snorkelling…)</option>
+            <option value="availability" @selected(old('category') === 'availability')>🚫 Rooms fully booked / unavailable</option>
+            <option value="achievement" @selected(old('category') === 'achievement')>🏆 Agent achievement / milestone</option>
+          </select>
           <label class="form-label small fw-semibold">Title</label>
           <input type="text" name="title" class="form-control mb-3" placeholder="🎉 Raya Promo is live!" required>
           <label class="form-label small fw-semibold">Message</label>
@@ -28,7 +35,7 @@
             <div class="form-check"><input class="form-check-input" type="checkbox" name="channels[]" value="whatsapp"><label class="form-check-label small">WhatsApp</label></div>
           </div>
           <input type="hidden" name="channels[]" value="inapp">
-          <div class="alert alert-light border small text-secondary">In-app is always sent. Email/SMS/WhatsApp are logged stubs until vendors are connected.</div>
+          <div class="alert alert-light border small text-secondary">In-app is always sent, and agents also get a push notification on their phone. Email/SMS/WhatsApp are logged stubs until vendors are connected.</div>
           <button class="btn btn-brand">Send Broadcast</button>
         </form>
       </div>
