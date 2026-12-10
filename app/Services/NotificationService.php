@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Multi-channel notifications. In-app is always persisted; agents also get a real
+ * Multi-channel notifications. In-app is always persisted; agents and HQ staff also get a real
  * browser push (see WebPushService). Email / SMS / WhatsApp are logged stubs until
  * real vendors are wired (Planning §10 open question).
  */
@@ -21,6 +21,10 @@ class NotificationService
         'redemption'   => '🎁',
         'ticket'       => '🎧',
         'broadcast'    => '📢',
+        'package'      => '🧳',
+        'promotion'    => '🎉',
+        'availability' => '🚫',
+        'achievement'  => '🏆',
         'general'      => '🔔',
     ];
 
@@ -36,10 +40,10 @@ class NotificationService
             'channels' => $channels,
         ]);
 
-        // Agents always get a real device push for anything that lands in their inbox,
+        // Agents and staff always get a real device push for anything that lands in their inbox,
         // whatever channels the caller asked for. Queued after commit so a rolled-back
         // transaction never pushes a notification that does not exist.
-        if ($user->hasRole('agent') && WebPushService::configured()) {
+        if ($user->receivesPush() && WebPushService::configured()) {
             SendPushNotification::dispatch($notification->id)->afterCommit();
         }
 
@@ -62,9 +66,9 @@ class NotificationService
         return $count;
     }
 
-    public function broadcastToRole(string $role, string $title, ?string $body, ?string $url = null, array $channels = ['inapp']): int
+    public function broadcastToRole(string $role, string $title, ?string $body, ?string $url = null, array $channels = ['inapp'], string $type = 'broadcast'): int
     {
-        return $this->notifyMany(User::where('role', $role)->get(), 'broadcast', $title, $body, $url, $channels);
+        return $this->notifyMany(User::where('role', $role)->where('status', 'active')->get(), $type, $title, $body, $url, $channels);
     }
 
     public function markRead(Notification $notification): void

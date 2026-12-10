@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Manage;
 use App\Http\Controllers\Controller;
 use App\Models\Package;
 use App\Models\Provider;
+use App\Services\AgentAnnouncementService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -12,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class PackageController extends Controller
 {
+    public function __construct(private AgentAnnouncementService $announcements) {}
+
     public function index(Request $request)
     {
         $query = Package::query()->with('provider')->withCount('dates');
@@ -57,6 +61,11 @@ class PackageController extends Controller
         $this->syncDates($request, $package);
         $this->syncCommissions($request, $package);
 
+        // Drafts stay quiet — agents hear about the package when it goes live.
+        if ($package->status === 'active') {
+            $this->announcements->packagePublished($package->fresh());
+        }
+
         return redirect()->route('manage.packages.edit', $package)->with('ok', 'Package created.');
     }
 
@@ -81,6 +90,7 @@ class PackageController extends Controller
     {
         $data = $this->validated($request);
         $this->assertDepartures($request, $data);
+        $before = $this->announcements->snapshot($package);
         $data['slug'] = $this->uniqueSlug($data['title'], $package->id);
         $data['featured'] = $request->boolean('featured');
 
@@ -96,6 +106,8 @@ class PackageController extends Controller
         $this->syncPricings($request, $package);
         $this->syncDates($request, $package);
         $this->syncCommissions($request, $package);
+
+        $this->announcements->packageSaved($package, $before);
 
         return redirect()->route('manage.packages.edit', $package)->with('ok', 'Package updated.');
     }
@@ -149,15 +161,15 @@ class PackageController extends Controller
 
     private function syncPricings(Request $request, Package $package): void
     {
-        $rows = $request->input('pricings', []);
-        $package->pricings()->delete();
+        $rows = array_filter($request->input('pricings', []), fn ($r) => ! empty($r['tier_name']));
+        $matched = $this->matchRows($rows, $package->pricings()->get(),
+            fn ($row, $tier) => $row['tier_name'] === $tier->tier_name);
 
         $default = $request->input('default_pricing', 0);
+        $kept = [];
         foreach ($rows as $i => $row) {
-            if (empty($row['tier_name'])) {
-                continue;
-            }
-            $package->pricings()->create([
+            $tier = $matched[$i] ?? $package->pricings()->make();
+            $tier->fill([
                 'tier_name'    => $row['tier_name'],
                 'capacity'     => max(1, (int) ($row['capacity'] ?? 2)),
                 'adult_price'  => $row['adult_price'] ?? 0,
@@ -170,8 +182,41 @@ class PackageController extends Controller
                 'group_min'    => $row['group_min'] ?: null,
                 'group_discount_percent' => $row['group_discount_percent'] ?: null,
                 'is_default'   => (string) $i === (string) $default,
-            ]);
+            ])->save();
+            $kept[] = $tier->id;
         }
+
+        // Room lines snapshot their own name and price, so dropping a retired tier is safe.
+        $package->pricings()->whereNotIn('id', $kept)->delete();
+    }
+
+    /**
+     * Pair submitted rows with the records they edit. Bookings point at these records, so a
+     * save must update them in place — recreating them silently unlinks every booking.
+     * Matches on the row's id first, then on $same for rows posted without one.
+     *
+     * @return array<int|string, \Illuminate\Database\Eloquent\Model> keyed by row index
+     */
+    private function matchRows(array $rows, Collection $existing, callable $same): array
+    {
+        $left = $existing->keyBy('id');
+        $matched = [];
+
+        foreach ($rows as $i => $row) {
+            if ($model = $left->pull((int) ($row['id'] ?? 0))) {
+                $matched[$i] = $model;
+            }
+        }
+        foreach ($rows as $i => $row) {
+            if (isset($matched[$i])) {
+                continue;
+            }
+            if ($model = $left->first(fn ($m) => $same($row, $m))) {
+                $matched[$i] = $left->pull($model->id);
+            }
+        }
+
+        return $matched;
     }
 
     private function syncCommissions(Request $request, Package $package): void
@@ -224,25 +269,30 @@ class PackageController extends Controller
 
     private function syncDates(Request $request, Package $package): void
     {
-        $rows = $request->input('dates', []);
-        $package->dates()->delete();
-
         // An open-dated package has no departures to publish.
-        if ($package->date_mode === 'open') {
-            return;
-        }
+        $rows = $package->date_mode === 'open' ? [] : array_filter(
+            $request->input('dates', []), fn ($r) => ! empty($r['depart_date']));
+        $matched = $this->matchRows($rows, $package->dates()->get(),
+            fn ($row, $date) => $row['depart_date'] === $date->depart_date?->toDateString());
 
-        foreach ($rows as $row) {
-            if (empty($row['depart_date'])) {
-                continue;
-            }
-            $package->dates()->create([
+        $kept = [];
+        foreach ($rows as $i => $row) {
+            $date = $matched[$i] ?? $package->dates()->make();
+            // Quietly: packageSaved() announces this save's date changes as one message.
+            $date->fill([
                 'depart_date' => $row['depart_date'],
-                'return_date' => $row['return_date'] ?: null,
+                'return_date' => ($row['return_date'] ?? null) ?: null,
                 'seats_total' => $row['seats_total'] ?? 0,
                 'seats_booked' => $row['seats_booked'] ?? 0,
                 'status'      => $row['status'] ?? 'open',
-            ]);
+            ])->saveQuietly();
+            $kept[] = $date->id;
+        }
+
+        // A departure people are booked on is closed, never deleted: deleting it would
+        // strip the date from their bookings and their seats could not be released.
+        foreach ($package->dates()->whereNotIn('id', $kept)->get() as $date) {
+            $date->isReferenced() ? $date->fill(['status' => 'closed'])->saveQuietly() : $date->delete();
         }
     }
 

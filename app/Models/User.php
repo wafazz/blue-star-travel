@@ -157,6 +157,12 @@ class User extends Authenticatable
         return in_array($this->role, ['super_admin', 'hq', 'admin']);
     }
 
+    /** Device push goes to the sales force and HQ. Customers and providers are inbox-only. */
+    public function receivesPush(): bool
+    {
+        return $this->status === 'active' && ($this->hasRole('agent') || $this->isStaff());
+    }
+
     public function hasRole(string ...$roles): bool
     {
         return in_array($this->role, $roles, true);

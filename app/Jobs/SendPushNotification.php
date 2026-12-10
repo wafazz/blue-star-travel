@@ -11,7 +11,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 
 /**
- * Pushes one in-app notification to the agent's installed devices. Queued so the
+ * Pushes one in-app notification to the user's installed devices. Queued so the
  * booking/commission request never waits on the push service's network round-trip.
  */
 class SendPushNotification implements ShouldQueue
@@ -27,14 +27,14 @@ class SendPushNotification implements ShouldQueue
     public function handle(WebPushService $push): void
     {
         $notification = Notification::with('user')->find($this->notificationId);
-        if (! $notification || ! $notification->user || ! $notification->user->hasRole('agent')) {
+        if (! $notification || ! $notification->user || ! $notification->user->receivesPush()) {
             return;
         }
 
         $push->sendToUser($notification->user, [
             'title' => $notification->icon.' '.$notification->title,
             'body' => $notification->body ?? '',
-            'url' => $notification->url ?: route('agent.dashboard'),
+            'url' => $notification->url ?: route($notification->user->homeRoute()),
             'tag' => 'notification-'.$notification->id,
         ]);
     }

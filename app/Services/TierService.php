@@ -21,6 +21,7 @@ class TierService
     public function __construct(
         private AgentTreeService $tree,
         private NotificationService $notifications,
+        private AgentAnnouncementService $announcements,
     ) {}
 
     const ORDER = ['agent', 'assistant_mentor', 'mentor'];
@@ -174,6 +175,8 @@ class TierService
             route('agent.dashboard'),
         );
 
+        $this->announcements->rankUp($agent, User::tierLabelFor($newTier));
+
         return $newTier;
     }
 
@@ -218,6 +221,7 @@ class TierService
                 'Your production in ' . $period['label'] . ' earned you a promotion to ' . User::tierLabelFor($newTier) . '.',
                 route('agent.dashboard'),
             );
+            $this->announcements->rankUp($agent, User::tierLabelFor($newTier));
         } else {
             $this->notifications->notify(
                 $agent, 'system',

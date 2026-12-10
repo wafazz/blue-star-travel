@@ -1,5 +1,6 @@
-{{-- Web push opt-in for the agent portal. Include inside <head>.
-     Silently re-attaches an already-granted device to whichever agent is signed in,
+{{-- Web push opt-in for the agent portal, and the back office via partials.staff-push.
+     Pass $subscribeUrl to override where the device registers. Include inside <head>.
+     Silently re-attaches an already-granted device to whichever user is signed in,
      so a shared phone never pushes one agent's activity to another. --}}
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <meta name="vapid-public-key" content="{{ config('services.webpush.public_key') }}">
@@ -8,7 +9,7 @@
   function init() {
     var key = document.querySelector('meta[name="vapid-public-key"]').content;
     var csrf = document.querySelector('meta[name="csrf-token"]').content;
-    var subscribeUrl = @json(route('agent.push.subscribe'));
+    var subscribeUrl = @json($subscribeUrl ?? route('agent.push.subscribe'));
     var button = document.querySelector('[data-push-enable]');
 
     if (!key || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {

@@ -1,4 +1,5 @@
 <div class="border rounded-3 p-3 position-relative pricing-row">
+  <input type="hidden" name="pricings[{{ $i }}][id]" value="{{ data_get($p, 'id') }}">
   <button type="button" class="btn-close position-absolute top-0 end-0 m-2" onclick="removeRow(this, '.pricing-row')"></button>
   <div class="row g-2">
     <div class="col-md-5">

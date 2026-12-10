@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>@yield('title', 'Console') — Blue Travel</title>
 @include('partials.favicon')
+@if (auth()->user()?->isStaff())
+  @include('partials.staff-push')
+@endif
 @vite(['resources/scss/app.scss', 'resources/js/app.js'])
 <style>
   .bt-sidebar{width:260px;min-height:100vh;background:linear-gradient(180deg,#0d1b3e,#0b2a6b);color:#cdd7ef}
@@ -63,6 +66,7 @@
         <h5 class="mb-0 fw-bold">@yield('heading', 'Dashboard')</h5>
       </div>
       <div class="d-flex align-items-center gap-3">
+        <button type="button" data-push-enable hidden class="btn btn-sm btn-outline-primary">🔔 Turn on alerts</button>
         @php $unread = auth()->user()->unreadNotificationsCount(); @endphp
         <a href="{{ route('notifications.index') }}" class="position-relative text-decoration-none fs-5" title="Notifications">
           🔔@if ($unread)<span class="position-absolute top-0 start-100 translate-middle badge rounded-pill text-bg-danger" style="font-size:.6rem">{{ $unread > 9 ? '9+' : $unread }}</span>@endif
