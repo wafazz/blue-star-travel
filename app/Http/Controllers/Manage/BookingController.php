@@ -21,7 +21,7 @@ class BookingController extends Controller
 
     public function index(Request $request)
     {
-        $query = Booking::query()->with('package', 'customer', 'agent', 'packageDate')
+        $query = Booking::query()->with('package', 'customer', 'agent', 'packageDate', 'rooms', 'pricing')
             // Drives the ⚠ flag on every row — one aggregate, not a query per booking.
             ->withCount(['amendments as pending_amendments_count' => fn ($q) => $q->where('status', 'pending')])
             // Passenger mix for the Pack column: one SUM per type, not a query per booking.
