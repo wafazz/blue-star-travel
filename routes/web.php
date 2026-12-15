@@ -46,6 +46,7 @@ use App\Http\Controllers\Agent\TicketController as AgentTicket;
 use App\Http\Controllers\Manage\ReportController as ManageReport;
 use App\Http\Controllers\Manage\PaymentGatewayController as ManagePaymentGateway;
 use App\Http\Controllers\Manage\AiAssistantController as ManageAiAssistant;
+use App\Http\Controllers\Manage\EmailSettingsController as ManageEmailSettings;
 use App\Http\Controllers\Manage\AiConversationController as ManageAiConversation;
 use App\Http\Controllers\Manage\AiUsageController as ManageAiUsage;
 use App\Http\Controllers\AssistantController;
@@ -362,6 +363,12 @@ Route::middleware(['auth', 'role:super_admin,hq,admin'])->group(function () {
             Route::get('payment-gateway', [ManagePaymentGateway::class, 'edit'])->name('payment-gateway.edit');
             Route::put('payment-gateway', [ManagePaymentGateway::class, 'update'])->name('payment-gateway.update');
             Route::post('payment-gateway/test', [ManagePaymentGateway::class, 'test'])->name('payment-gateway.test');
+
+            // Outgoing email (Resend.com): API key, sender and the on/off switch.
+            Route::get('email-settings', [ManageEmailSettings::class, 'edit'])->name('email-settings.edit');
+            Route::put('email-settings', [ManageEmailSettings::class, 'update'])->name('email-settings.update');
+            Route::post('email-settings/test', [ManageEmailSettings::class, 'test'])
+                ->middleware('throttle:5,1')->name('email-settings.test');
 
             // AI assistant: provider keys, models, limits and the on/off switch (enhancement/)
             Route::get('ai-assistant', [ManageAiAssistant::class, 'edit'])->name('ai-assistant.edit');

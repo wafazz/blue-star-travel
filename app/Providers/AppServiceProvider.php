@@ -2,7 +2,10 @@
 
 namespace App\Providers;
 
+use App\Mail\Transport\ResendApiTransport;
+use App\Services\Mail\EmailSettings;
 use App\Services\WebPushService;
+use Illuminate\Mail\MailManager;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 use Minishlink\WebPush\WebPush;
@@ -23,6 +26,14 @@ class AppServiceProvider extends ServiceProvider
                 'privateKey' => config('services.webpush.private_key'),
             ],
         ] : []));
+
+        // Outgoing email via Resend, as HQ sets it in Manage → Email. Applied only when the mail
+        // manager is first built, so requests that send no email never read the settings.
+        $this->app->afterResolving('mail.manager', function (MailManager $manager, $app) {
+            $settings = $app->make(EmailSettings::class);
+            $manager->extend(EmailSettings::MAILER, fn () => new ResendApiTransport($settings));
+            $settings->applyToConfig();
+        });
     }
 
     /**
