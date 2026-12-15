@@ -22,6 +22,6 @@
     @empty
       <div class="empty">No commissions yet.<br>Earnings appear once your sales are fully paid.</div>
     @endforelse
-    <div style="padding:10px 0">{{ $commissions->links() }}</div>
+    <div style="padding:10px 0">{{ $commissions->links('agent.partials.pager') }}</div>
   </div>
 @endsection

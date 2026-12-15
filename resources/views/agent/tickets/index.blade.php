@@ -19,6 +19,6 @@
     @empty
       <div class="empty">No tickets yet.<br>Open one if you need help.</div>
     @endforelse
-    <div style="padding:10px 0">{{ $tickets->links() }}</div>
+    <div style="padding:10px 0">{{ $tickets->links('agent.partials.pager') }}</div>
   </div>
 @endsection

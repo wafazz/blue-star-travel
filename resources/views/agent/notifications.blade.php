@@ -20,6 +20,6 @@
     @empty
       <div class="empty">No notifications yet.</div>
     @endforelse
-    <div style="padding:10px 0">{{ $items->links() }}</div>
+    <div style="padding:10px 0">{{ $items->links('agent.partials.pager') }}</div>
   </div>
 @endsection

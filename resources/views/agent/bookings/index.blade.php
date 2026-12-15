@@ -58,7 +58,7 @@
         @endif
       </div>
     @endforelse
-    <div style="padding:10px 0">{{ $bookings->links() }}</div>
+    <div style="padding:10px 0">{{ $bookings->links('agent.partials.pager') }}</div>
 
     <div class="card">
       <h3>Status Guide</h3>
