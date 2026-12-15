@@ -2,12 +2,14 @@
 
 namespace App\Mail\Transport;
 
+use App\Models\EmailLog;
 use App\Services\Mail\EmailSettings;
 use Illuminate\Support\Facades\Http;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
 use Symfony\Component\Mime\MessageConverter;
 use Throwable;
 
@@ -27,12 +29,12 @@ class ResendApiTransport extends AbstractTransport
 
     protected function doSend(SentMessage $message): void
     {
+        $email = MessageConverter::toEmail($message->getOriginalMessage());
+
         $key = $this->settings->apiKey();
         if (! $key) {
-            throw new TransportException('Resend API key is not set.');
+            $this->fail($email, 'Resend API key is not set.');
         }
-
-        $email = MessageConverter::toEmail($message->getOriginalMessage());
         $list = fn (array $addresses) => array_map(fn (Address $a) => $a->toString(), $addresses);
 
         $from = $email->getFrom()[0] ?? $message->getEnvelope()->getSender();
@@ -52,20 +54,39 @@ class ResendApiTransport extends AbstractTransport
             ], $email->getAttachments()),
         ], fn ($v) => $v !== null && $v !== []);
 
+        $started = hrtime(true);
+        $elapsed = fn () => (int) round((hrtime(true) - $started) / 1e6);
+
         try {
             $response = Http::withToken($key)->acceptJson()->timeout(20)->post(self::ENDPOINT, $payload);
         } catch (Throwable $e) {
-            throw new TransportException('Could not reach Resend: ' . $e->getMessage(), 0, $e);
+            $this->fail($email, 'Could not reach Resend: ' . $e->getMessage(), ['duration_ms' => $elapsed()], $e);
         }
 
         if (! $response->successful()) {
             $reason = $response->json('message') ?: $response->reason();
-            throw new TransportException('Resend rejected the email (HTTP ' . $response->status() . '): ' . $reason);
+            $this->fail($email, 'Resend rejected the email (HTTP ' . $response->status() . '): ' . $reason,
+                ['http_status' => $response->status(), 'duration_ms' => $elapsed()]);
         }
 
-        if ($id = $response->json('id')) {
+        $id = $response->json('id');
+        if ($id) {
             $message->setMessageId((string) $id);
         }
+
+        EmailLog::record($email, (string) $this, 'sent', [
+            'provider_id' => $id ? (string) $id : null,
+            'http_status' => $response->status(),
+            'duration_ms' => $elapsed(),
+        ]);
+    }
+
+    /** Log the failed attempt, then throw so Laravel (and the queue) sees the failure. */
+    private function fail(Email $email, string $error, array $extra = [], ?Throwable $previous = null): never
+    {
+        EmailLog::record($email, (string) $this, 'failed', $extra + ['error' => $error]);
+
+        throw new TransportException($error, 0, $previous);
     }
 
     public function __toString(): string

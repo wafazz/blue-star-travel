@@ -47,6 +47,7 @@ use App\Http\Controllers\Manage\ReportController as ManageReport;
 use App\Http\Controllers\Manage\PaymentGatewayController as ManagePaymentGateway;
 use App\Http\Controllers\Manage\AiAssistantController as ManageAiAssistant;
 use App\Http\Controllers\Manage\EmailSettingsController as ManageEmailSettings;
+use App\Http\Controllers\Manage\EmailLogController as ManageEmailLog;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Manage\AiConversationController as ManageAiConversation;
 use App\Http\Controllers\Manage\AiUsageController as ManageAiUsage;
@@ -376,6 +377,7 @@ Route::middleware(['auth', 'role:super_admin,hq,admin'])->group(function () {
             Route::put('email-settings', [ManageEmailSettings::class, 'update'])->name('email-settings.update');
             Route::post('email-settings/test', [ManageEmailSettings::class, 'test'])
                 ->middleware('throttle:5,1')->name('email-settings.test');
+            Route::get('email-log', [ManageEmailLog::class, 'index'])->name('email-log.index');
 
             // AI assistant: provider keys, models, limits and the on/off switch (enhancement/)
             Route::get('ai-assistant', [ManageAiAssistant::class, 'edit'])->name('ai-assistant.edit');

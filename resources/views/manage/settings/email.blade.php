@@ -77,8 +77,9 @@
         <input type="email" name="test_to" id="test_to" required value="{{ old('test_to', $testTo) }}"
                class="form-control mb-3 @error('test_to') is-invalid @enderror">
 
-        <div>
+        <div class="d-flex gap-2 align-items-center">
           <button class="btn btn-outline-secondary" @disabled(! $ready)>Send Test Email</button>
+          <a href="{{ route('manage.email-log.index') }}" class="small">View email log →</a>
         </div>
         @unless ($ready)
           <div class="form-text">Save an API key and a From address to enable this.</div>

@@ -3,10 +3,14 @@
 namespace App\Providers;
 
 use App\Mail\Transport\ResendApiTransport;
+use App\Models\EmailLog;
 use App\Services\Mail\EmailSettings;
 use App\Services\WebPushService;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Mail\Events\MessageSent;
 use Illuminate\Mail\MailManager;
+use Illuminate\Support\Facades\Event;
+use Symfony\Component\Mime\MessageConverter;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
@@ -44,6 +48,17 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        // Email log: the Resend transport records its own API calls (sent and failed). Other mailers
+        // are recorded here; `log` means email is off and the message never left the server.
+        Event::listen(MessageSent::class, function (MessageSent $event) {
+            $mailer = (string) ($event->data['mailer'] ?? '');
+            if ($mailer === EmailSettings::MAILER || $mailer === 'array') {
+                return;
+            }
+            EmailLog::record(MessageConverter::toEmail($event->message), $mailer ?: 'unknown',
+                $mailer === 'log' ? 'not_sent' : 'sent');
+        });
 
         // Customer "Forgot password" email (see Auth\PasswordResetController).
         ResetPassword::toMailUsing(fn ($user, string $token) => (new MailMessage)
