@@ -5,7 +5,9 @@ namespace App\Providers;
 use App\Mail\Transport\ResendApiTransport;
 use App\Services\Mail\EmailSettings;
 use App\Services\WebPushService;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Mail\MailManager;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\ServiceProvider;
 use Minishlink\WebPush\WebPush;
@@ -42,5 +44,14 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Paginator::useBootstrapFive();
+
+        // Customer "Forgot password" email (see Auth\PasswordResetController).
+        ResetPassword::toMailUsing(fn ($user, string $token) => (new MailMessage)
+            ->subject(config('app.name') . ' — reset your password')
+            ->greeting('Hi ' . $user->name . ',')
+            ->line('We received a request to reset the password for your ' . config('app.name') . ' account.')
+            ->action('Set a new password', route('password.reset', ['token' => $token, 'email' => $user->getEmailForPasswordReset()]))
+            ->line('This link expires in ' . config('auth.passwords.users.expire') . ' minutes.')
+            ->line('If you did not ask for this, you can ignore this email. Your password stays the same.'));
     }
 }

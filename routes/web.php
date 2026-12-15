@@ -47,6 +47,7 @@ use App\Http\Controllers\Manage\ReportController as ManageReport;
 use App\Http\Controllers\Manage\PaymentGatewayController as ManagePaymentGateway;
 use App\Http\Controllers\Manage\AiAssistantController as ManageAiAssistant;
 use App\Http\Controllers\Manage\EmailSettingsController as ManageEmailSettings;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Manage\AiConversationController as ManageAiConversation;
 use App\Http\Controllers\Manage\AiUsageController as ManageAiUsage;
 use App\Http\Controllers\AssistantController;
@@ -69,6 +70,12 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [LoginController::class, 'login'])->defaults('portal', 'customer')->middleware('throttle:5,1');
     Route::get('/register', [RegisterController::class, 'show'])->name('register');
     Route::post('/register', [RegisterController::class, 'register'])->middleware('throttle:5,1');
+
+    // Forgot password — customer accounts only (agents and staff are reset by HQ).
+    Route::get('/forgot-password', [PasswordResetController::class, 'request'])->name('password.request');
+    Route::post('/forgot-password', [PasswordResetController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordResetController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordResetController::class, 'update'])->middleware('throttle:5,1')->name('password.store');
 });
 
 // Public package catalog (browsable without an account)

@@ -21,6 +21,9 @@
     <h2>Welcome back 👋</h2>
     <div class="sub">Sign in to manage your bookings &amp; trips</div>
 
+    @if (session('status'))
+      <div class="err" style="background:#e7f8ee;border-color:#bfe9cf;color:#1d7a46">✅ <span>{{ session('status') }}</span></div>
+    @endif
     @if ($errors->any())
       <div class="err">⚠️ <span>{{ $errors->first() }}</span></div>
     @endif
@@ -49,7 +52,7 @@
           <span class="box">✓</span> Remember me
           <input type="checkbox" name="remember" id="rememberInput" checked hidden>
         </label>
-        <a class="forgot" onclick="toast('Password reset link sent 📧')">Forgot password?</a>
+        <a class="forgot" href="{{ route('password.request') }}">Forgot password?</a>
       </div>
 
       <button type="submit" class="btn" id="loginBtn">

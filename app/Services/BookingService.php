@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Mail\BookingConfirmedMail;
 use App\Models\Booking;
 use App\Models\BookingAmendment;
 use App\Models\BookingRevisionRequest;
@@ -13,10 +14,16 @@ use App\Models\Payment;
 use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class BookingService
 {
+    /** Booking events reach people in-app and by email, through the mailer set in Manage → Email. */
+    private const CHANNELS = ['inapp', 'email'];
+
     public function __construct(
         private BookingDocumentService $documents,
         private CommissionService $commissions,
@@ -336,7 +343,7 @@ class BookingService
             $this->notifications->notify($booking->agent, 'booking',
                 "Booking {$booking->booking_no} approved by HQ",
                 'Sent to the provider — you will be notified once it is confirmed.',
-                route('agent.bookings.show', $booking));
+                route('agent.bookings.show', $booking), self::CHANNELS);
         }
     }
 
@@ -370,12 +377,15 @@ class BookingService
                 $booking->packageDate->increment('seats_booked', $booking->mainPax());
             }
 
-            $this->documents->generateInvoice($booking);
-            $this->documents->generateVoucher($booking);
+            $documents = [
+                $this->documents->generateInvoice($booking),
+                $this->documents->generateVoucher($booking),
+            ];
 
             $this->log($booking, $actor, 'Booking confirmed — invoice & travel voucher issued', null);
             $this->notifyParties($booking, 'booking', "Booking {$booking->booking_no} confirmed",
-                'Invoice & travel voucher are ready to download.');
+                'Invoice & travel voucher are ready to download.', emailCustomer: false);
+            $this->emailConfirmation($booking, $documents);
         });
     }
 
@@ -426,7 +436,8 @@ class BookingService
                     'booking',
                     "Booking {$booking->booking_no} needs revision",
                     $remark,
-                    route('agent.bookings.show', $booking)
+                    route('agent.bookings.show', $booking),
+                    self::CHANNELS
                 );
             }
         });
@@ -588,7 +599,7 @@ class BookingService
             $this->notifications->notify($staff, 'booking',
                 "Amendment requested on {$booking->booking_no}",
                 $amendment->typeLabel() . ' — ' . $amendment->reason,
-                route('manage.bookings.show', $booking));
+                route('manage.bookings.show', $booking), self::CHANNELS);
         }
 
         return $amendment;
@@ -860,18 +871,42 @@ class BookingService
         $staff = User::whereIn('role', ['super_admin', 'hq', 'admin'])->where('status', 'active')->get()
             ->filter->hasAccess('bookings');
 
-        $this->notifications->notifyMany($staff, 'booking', $title, $body, route('manage.bookings.show', $booking));
+        $this->notifications->notifyMany($staff, 'booking', $title, $body, route('manage.bookings.show', $booking), self::CHANNELS);
     }
 
-    /** Notify the selling agent (and customer's user account, if any) about a booking event. */
-    private function notifyParties(Booking $booking, string $type, string $title, ?string $body): void
+    /**
+     * Notify the selling agent (and customer's user account, if any) about a booking event,
+     * in-app and by email. $emailCustomer is false where the customer gets a dedicated email instead.
+     */
+    private function notifyParties(Booking $booking, string $type, string $title, ?string $body, bool $emailCustomer = true): void
     {
         if ($booking->agent) {
-            $this->notifications->notify($booking->agent, $type, $title, $body, route('agent.bookings.show', $booking));
+            $this->notifications->notify($booking->agent, $type, $title, $body, route('agent.bookings.show', $booking), self::CHANNELS);
         }
         $customerUser = optional($booking->customer)->user;
         if ($customerUser) {
-            $this->notifications->notify($customerUser, $type, $title, $body, route('customer.dashboard'));
+            $this->notifications->notify($customerUser, $type, $title, $body, route('customer.dashboard'),
+                $emailCustomer ? self::CHANNELS : ['inapp']);
+        }
+    }
+
+    /**
+     * The customer's confirmation email, with invoice and voucher attached. Goes to the email on
+     * the customer record (agents capture it), falling back to their portal account's email.
+     */
+    private function emailConfirmation(Booking $booking, array $documents): void
+    {
+        $customer = $booking->customer;
+        $to = $customer?->email ?: $customer?->user?->email;
+        if (! $to) {
+            return;
+        }
+
+        try {
+            Mail::to($to, $customer->name)->queue(new BookingConfirmedMail($booking, $documents));
+        } catch (Throwable $e) {
+            // Never let a mail failure roll back the confirmation itself.
+            Log::warning('booking.confirmation_email_failed', ['booking_id' => $booking->id, 'error' => $e->getMessage()]);
         }
     }
 
@@ -935,7 +970,8 @@ class BookingService
                     'Cancelled by ' . ($actor?->name ?? 'system') . '. Paid RM '
                         . number_format($booking->paid_amount, 2) . ' less RM '
                         . number_format($booking->forfeited_amount, 2) . ' cancellation charge.',
-                    route('manage.bookings.show', $booking)
+                    route('manage.bookings.show', $booking),
+                    self::CHANNELS
                 );
             }
         });

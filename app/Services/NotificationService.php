@@ -3,13 +3,16 @@
 namespace App\Services;
 
 use App\Jobs\SendPushNotification;
+use App\Mail\NotificationMail;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
  * Multi-channel notifications. In-app is always persisted; agents and HQ staff also get a real
- * browser push (see WebPushService). Email / SMS / WhatsApp are logged stubs until
+ * browser push (see WebPushService). Email goes out through the configured mailer (Resend, see Manage → Email); SMS / WhatsApp are logged stubs until
  * real vendors are wired (Planning §10 open question).
  */
 class NotificationService
@@ -48,7 +51,7 @@ class NotificationService
         }
 
         foreach (array_diff($channels, ['inapp']) as $channel) {
-            $this->dispatchExternal($channel, $user, $title, $body);
+            $this->dispatchExternal($channel, $user, $title, $body, $url);
         }
 
         return $notification;
@@ -83,9 +86,32 @@ class NotificationService
         $user->notifications()->whereNull('read_at')->update(['read_at' => now()]);
     }
 
-    private function dispatchExternal(string $channel, User $user, string $title, ?string $body): void
+    private function dispatchExternal(string $channel, User $user, string $title, ?string $body, ?string $url = null): void
     {
-        // Vendor integration point — logged for now.
+        if ($channel === 'email') {
+            $this->sendEmail($user, $title, $body, $url);
+
+            return;
+        }
+
+        // SMS / WhatsApp: vendor integration point — logged for now.
         Log::info("[notify:{$channel}] to {$user->email}: {$title}" . ($body ? " — {$body}" : ''));
+    }
+
+    /**
+     * Queued, and only after the surrounding transaction commits. A mail failure must never undo
+     * the business action that raised the notification, so it is logged and swallowed here.
+     */
+    private function sendEmail(User $user, string $title, ?string $body, ?string $url): void
+    {
+        if (! $user->email || $user->status !== 'active') {
+            return;
+        }
+
+        try {
+            Mail::to($user->email, $user->name)->queue(new NotificationMail($user->name, $title, $body, $url));
+        } catch (Throwable $e) {
+            Log::warning('notify.email_failed', ['user_id' => $user->id, 'title' => $title, 'error' => $e->getMessage()]);
+        }
     }
 }
