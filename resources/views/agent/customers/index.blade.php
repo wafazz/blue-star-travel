@@ -26,6 +26,6 @@
       <div class="empty">No customers yet.<br>Register one to start booking.</div>
     @endforelse
 
-    <div style="padding:10px 0">{{ $customers->links() }}</div>
+    <div style="padding:10px 0">{{ $customers->links('agent.partials.pager') }}</div>
   </div>
 @endsection

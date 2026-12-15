@@ -70,6 +70,16 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 .pax-step{flex:0 0 34px;height:34px;border:none;border-radius:10px;background:#eef2fb;color:var(--blue);
   font-size:17px;font-weight:800;line-height:1;cursor:pointer}
 .empty{text-align:center;color:var(--muted);font-size:13px;padding:40px 20px;font-weight:600}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);
+  border-radius:16px;box-shadow:var(--shadow);padding:8px}
+.pg-btn{flex:0 0 auto;min-width:78px;text-align:center;padding:10px 12px;border-radius:12px;background:#eef2fb;
+  color:var(--blue);font-size:13px;font-weight:800;text-decoration:none;white-space:nowrap}
+.pg-btn:active{transform:scale(.97)}
+.pg-btn.off{color:#b8c0d8;pointer-events:none}
+.pg-mid{flex:1 1 auto;min-width:0;text-align:center}
+.pg-now{font-size:13px;font-weight:800;color:var(--ink)}
+.pg-info{font-size:11px;font-weight:600;color:var(--muted);margin-top:2px}
+@media (max-width:340px){.pg-btn{min-width:0;padding:10px}.pg-info{display:none}}
 .tl{list-style:none;padding:0;margin:0}
 .tl li{display:flex;gap:10px;padding-bottom:14px}
 .tl .dot{width:9px;height:9px;border-radius:50%;background:var(--blue);margin-top:5px;flex:0 0 auto}
